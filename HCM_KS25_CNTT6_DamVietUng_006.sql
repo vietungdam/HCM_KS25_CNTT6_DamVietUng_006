@@ -83,11 +83,12 @@ VALUES ('1', '8003',1,'2024-05-20 09:05:00','bắt đầu lớp học'),
 
 -- cau 2 : UPDATE & DELETE
 SET SQL_SAFE_UPDATES =0;
+-- update
 UPDATE enrollments e
 JOIN courses c ON e.course_id = c.course_id
 SET e.credits = e.credits + 1
 WHERE e.status = 'Completed' AND YEAR(c.creation_date) < '2000';
-
+-- delete
 DELETE FROM academic_logs
 WHERE log_time < '2024-05-20';
 SET SQL_SAFE_UPDATES =1;
@@ -103,19 +104,19 @@ WHERE gpa > 3.8 AND major ='Kỹ Thuật PM';
 SELECT course_id ,course_name , course_code
 FROM courses 
 WHERE creation_date > '1998-01-01' AND creation_date < '2001-12-31' AND course_code LIKE 'A%';
--- cau 3 
+-- cau 3 liet ke ban ghi dang ky hoc
 SELECT enrollment_id, enroll_time, credits 
 FROM enrollments 
 ORDER BY credits DESC LIMIT 2 OFFSET 2;
 
 -- phan 4 truy van nang cao
--- cau 1
+-- cau 1 liet ke thong tin xu ly hoc vu
 SELECT c.course_name , s.full_name , s.major, e.credits, e.enroll_time
 FROM enrollments e
 JOIN students s ON e.student_id = s.student_id
 JOIN courses c ON c.course_id = e.course_id ;
 
--- cau 2
+-- cau 2 liet ke thong tin sinh vien co tong so tin chi lon hon 120
 SELECT s.full_name , SUM(e.credits) AS total_credits
 FROM enrollments e
 JOIN students s ON s.student_id = e.student_id
@@ -123,15 +124,15 @@ WHERE e.status = 'Completed'
 GROUP BY s.full_name
 HAVING SUM(e.credits) > 120;
 
--- cau 3
+-- cau 3 thong tin sinh vien gpa cao nhat
 select student_id, full_name, gpa
 FROM students
 ORDER BY gpa DESC LIMIT 1;
 
 -- phan 5
--- cau 1
+-- cau 1 tao chi muc
 CREATE INDEX in_dex_status_credits ON enrollments (status, credits);
--- cau 2
+-- cau 2 VIEW
 CREATE VIEW display_student AS 
 SELECT s.full_name, COUNT(c.course_id) AS total_course ,  SUM(e.credits) AS total_credits
 FROM enrollments e
@@ -142,12 +143,31 @@ GROUP BY s.full_name
 HAVING total_course AND total_credits;
 
 -- phan 6 
+-- cau 1
 DELIMITER //
 CREATE TRIGGER tg_after_update_enrollments
 AFTER UPDATE ON enrollments
 FOR EACH ROW
 BEGIN
-	if NEW.status='Completed' THEN
-    INSERT INTO academic_logs ( NEW.detail_id, 
-END//
+	IF NEW.status='Completed' THEN
+    INSERT INTO academic_logs 
+    VALUES (MAX(log_id) + 1 ,detail_id,NEW.student_id, 'Course completed', NOW()) ;
+    END IF;
+END //
+DELIMITER ;
 
+-- cau 2 
+DELIMITER //
+CREATE TRIGGER tg_after_insert_enrollments
+AFTER INSERT ON enrollments
+FOR EACH ROW 
+BEGIN
+	 IF NEW.status='Completed' THEN
+     UPDATE students
+     SET gpa = LEAST(gpa + 0.1, 4.0 )
+     WHERE student_id = NEW.student_id;
+     END IF;
+END//
+DELIMITER ;
+
+    
